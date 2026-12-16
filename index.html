@@ -441,7 +441,8 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
     var k = slots.indexOf(null);
     if (k < 0) return;
     var p = toUv(e), now = performance.now() / 1000;
-    slots[k] = { id: e.pointerId, x: p[0], y: p[1], vx: 0, vy: 0, down: now, lastMove: now, still: 0 };
+    slots[k] = { id: e.pointerId, x: p[0], y: p[1], vx: 0, vy: 0, down: now, lastMove: now, still: 0, fresh: true, note: -1, lastPluck: 0 };
+    tapSound(slots[k]);
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     e.preventDefault();
   });
@@ -494,7 +495,7 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
   // 膜がゆっくり流れると、音も段から段へなめらかに移っていく。どの組み合わせでも同じ音階なので調和する。
   var G = 64, BLK = N / G, M = 15, DH = 10, DY = 4;
   var SCALE = [0, 2, 4, 7, 9], ROOT = 130.81; // C3 から3オクターブ
-  var TAU_E = 0.7, TAU_P = 1.0; // 音量・左右が膜の変化に追いつく時間 (秒)。大きいほどゆっくり
+  var TAU_E = 0.7, TAU_P = 1.0, TAU_TOUCH = 0.18; // 音量・左右が膜の変化に追いつく時間 (秒)。大きいほどゆっくり
   var REDUCE = '#version 300 es\nprecision highp float;\n' +
     'uniform sampler2D uS; out vec4 o;\n' +
     'void main(){ ivec2 c=ivec2(gl_FragCoord.xy)*' + BLK + ';\n' +
@@ -571,7 +572,9 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
     }
     var now = performance.now(), dtA = Math.max(0.01, Math.min(1, (now - lastAnalysis) / 1000));
     lastAnalysis = now;
-    var aE = 1 - Math.exp(-dtA / TAU_E), aP = 1 - Math.exp(-dtA / TAU_P);
+    // 触っている間は音が膜の変化にすばやく追いつき、離すとゆっくりに戻る
+    var touching = slots.some(function (s) { return !!s; });
+    var aE = 1 - Math.exp(-dtA / (touching ? TAU_TOUCH : TAU_E)), aP = 1 - Math.exp(-dtA / (touching ? TAU_TOUCH : TAU_P));
     for (k = 0; k < M; k++) {
       var pan = eNow[k] > 1e-3 ? pNow[k] / eNow[k] : F.pan[k];
       F.e[k] += (eNow[k] / total - F.e[k]) * aE;
@@ -619,6 +622,19 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
     filt.type = 'lowpass'; filt.frequency.value = 1500; filt.Q.value = 0.3;
     filt.connect(env);
     rev.buffer = makeIR(3.2); wet.gain.value = 0.45; filt.connect(rev); rev.connect(wet); wet.connect(env);
+    // 触った点の音 (鐘のような短い音)。残響にも送る
+    var bell = ctx.createGain(); bell.gain.value = 1; bell.connect(env); bell.connect(rev);
+    var swell = 0;
+    // 指の音 (持続音): 15音それぞれの発振器を持ち、指の下の段 k の近くの音ほど大きくする。
+    // k が少しずつ変わると、隣の音へ音量が受け渡されるので、境目なく移り変わる
+    var tGain = [], tPan = ctx.createStereoPanner(), tBus = ctx.createGain(), tf = ctx.createBiquadFilter();
+    tf.type = 'lowpass'; tf.frequency.value = 3000; tBus.gain.value = 1;
+    tPan.connect(tf); tf.connect(tBus); tBus.connect(env); tBus.connect(rev);
+    for (k = 0; k < M; k++) {
+      g = ctx.createGain(); g.gain.value = 0;
+      a = osc('sine', noteFreq(k) * 2, 0); b = osc('triangle', noteFreq(k) * 2, 6);
+      a.connect(g); b.connect(g); g.connect(tPan); tGain.push(g);
+    }
     lg.gain.value = 0; lfo.connect(lg);
     for (k = 0; k < M; k++) {
       g = ctx.createGain(); g.gain.value = 0;
@@ -628,7 +644,23 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
       a.connect(g); b.connect(g); g.connect(p); p.connect(filt);
       gains.push(g); pans.push(p);
     }
-    return { update: function (S, on) {
+    return { touch: function (w, level, pan) {
+      // w: 15音の重み (合計1), level: 全体の大きさ, pan: 左右
+      for (var i = 0; i < M; i++) T(tGain[i].gain, 0.16 * level * w[i] * (1 - 0.45 * i / (M - 1)), 0.07);
+      T(tPan.pan, pan, 0.1);
+    }, pluck: function (f, pan, level) {
+      var t = ctx.currentTime, o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain(), pn = ctx.createStereoPanner();
+      o1.type = 'sine'; o1.frequency.value = f;
+      o2.type = 'sine'; o2.frequency.value = f * 2.76; // 鐘らしい倍音
+      g2.gain.value = 0.25;
+      pn.pan.value = pan;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.002, level), t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(pn); pn.connect(bell);
+      o1.start(t); o2.start(t); o1.stop(t + 1.7); o2.stop(t + 1.7);
+      swell = Math.min(1, swell + level * 2);
+    }, update: function (S, on) {
       var mx = 1e-6, k, r, n = 0, best = 0;
       for (k = 0; k < M; k++) if (S.e[k] > mx) { mx = S.e[k]; best = k; }
       for (k = 0; k < M; k++) {
@@ -640,9 +672,10 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
         T(pans[k].pan, Math.max(-1, Math.min(1, S.pan[k] * 0.9)), 0.4);
       }
       // 膜がよく動いているときは少し明るく、少し揺れる
-      T(filt.frequency, 1200 + S.act * 3500, 0.5);
+      swell *= 0.9;
+      T(filt.frequency, 1200 + Math.max(S.act, swell) * 3500, 0.15);
       T(lg.gain, 4 + S.act * 10, 0.5);
-      T(env.gain, on ? 1 : 0, 0.3);
+      T(env.gain, on ? 1 + 0.5 * swell : 0, 0.1);
       return '主音 ' + Math.round(noteFreq(best)) + ' Hz ・ ' + n + '音';
     } };
   }
@@ -666,11 +699,63 @@ body:not(.exhibit) #start, body.active #start { opacity: 0; }
     muteBtn.textContent = soundOn ? '音を止める' : '音を出す';
   });
 
+  // ---------- 触った点の音 ----------
+  // 指の下の膜の厚さと位置から、背景の音と同じ式で段 k を求める (端数あり)。
+  //   タップ: 触れた瞬間、その点の音を鐘のように鳴らす
+  //   ドラッグ・長押し: 指の音 (持続音) を、k の近くの2音の重ね合わせで鳴らす。
+  //     厚さの違う所をなぞると音がなめらかに移り、息で膜が薄くなると音がゆっくり上がる
+  function degAt(x, y) {
+    // 64x64 の厚さを、指の位置で両隣のマスから補間して読む (マスの境目で音が跳ねないように)
+    var fx = Math.max(0, Math.min(G - 1.001, x * G - 0.5)), fy = Math.max(0, Math.min(G - 1.001, y * G - 0.5));
+    var ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
+    function H(cx, cy) { return gridF[(cy * G + cx) * 4]; }
+    var h = (H(ix, iy) * (1 - ax) + H(ix + 1, iy) * ax) * (1 - ay) + (H(ix, iy + 1) * (1 - ax) + H(ix + 1, iy + 1) * ax) * ay;
+    var deg = (1 - Math.max(0, Math.min(1, h / 1.1))) * DH + y * DY;
+    return Math.max(0, Math.min(M - 1, deg));
+  }
+  var tW = new Float32Array(M), tDeg = [-1, -1, -1, -1], tLevel = 0;
+  function audioReady() { return A.voice && soundOn && A.ctx && A.ctx.state === 'running'; }
+  // 触れた瞬間に鳴らす (すぐ指を離しても鳴るように)。音がまだ始まっていなければ、始まった時に touchSound が鳴らす
+  function tapSound(s) {
+    if (!audioReady()) return;
+    s.fresh = false;
+    var n = Math.round(degAt(s.x, s.y));
+    A.voice.pluck(noteFreq(n) * 2, (s.x * 2 - 1) * 0.9, 0.22 * (1 - 0.45 * n / (M - 1)) * sens);
+  }
+  function touchSound() {
+    if (!audioReady()) return;
+    var k, s, d, lo, fr, sp, want = 0, panSum = 0, wSum = 0, i;
+    tW.fill(0);
+    for (k = 0; k < 4; k++) {
+      s = slots[k];
+      if (!s) { tDeg[k] = -1; continue; }
+      if (s.fresh) tapSound(s);
+      d = degAt(s.x, s.y);
+      // 段 k の変化もなめらかにする (指が速く動いても音が跳ねすぎないように)
+      tDeg[k] = tDeg[k] < 0 ? d : tDeg[k] + (d - tDeg[k]) * 0.35;
+      lo = Math.floor(tDeg[k]); fr = tDeg[k] - lo;
+      if (lo >= M - 1) { lo = M - 1; fr = 0; }
+      // 2音の重ね合わせ。cos で受け渡すと、間でも音量が落ち込まない
+      tW[lo] += Math.cos(fr * Math.PI / 2); if (fr > 0) tW[lo + 1] += Math.sin(fr * Math.PI / 2);
+      sp = Math.hypot(s.vx, s.vy);
+      // 動かしている間と長押しの間に鳴る。止めたまま押しているだけ (0.3秒未満) のときは小さく
+      want = Math.max(want, Math.min(1, 0.25 + sp * 0.9 + (s.still > 0.3 ? 0.45 : 0)));
+      panSum += s.x * 2 - 1; wSum += 1;
+    }
+    var tot = 0;
+    for (i = 0; i < M; i++) tot += tW[i];
+    if (tot > 0) for (i = 0; i < M; i++) tW[i] /= tot;
+    tLevel += (want * sens - tLevel) * 0.3;
+    if (!wSum) tLevel *= 0.5;
+    A.voice.touch(tW, wSum ? tLevel : 0, wSum ? Math.max(-0.9, Math.min(0.9, panSum / wSum * 0.9)) : 0);
+  }
+
   function globalStep() {
     frameCount++;
     if (!redP || frameCount % 2) return;
     if (!reduceRead()) return;
     analyze();
+    touchSound();
     drawSpec();
     var out = '';
     if (A.voice) out = A.voice.update(F, soundOn) + (soundOn ? '' : '（消音中）');
