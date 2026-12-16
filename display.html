@@ -1,0 +1,778 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>シャボン膜に触れる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap">
+<style>
+/* Layout: one full-bleed film. Title top-left, hint bottom-left, controls bottom-right. Single dark look on purpose, because interference colors read best on a dark ground. */
+:root {
+  --bg: #05070d;
+  --fg: #e8ecf4;
+  --fg-dim: #8f98ad;
+  --line: rgba(232, 236, 244, 0.22);
+  --panel: rgba(8, 11, 20, 0.55);
+  --accent: #9fd8ff;
+  --font-display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  -webkit-user-select: none;
+  user-select: none;
+}
+#c {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+}
+.top h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(22px, 4vw, 34px);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+}
+.top p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--fg);
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hint {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--fg);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+}
+.hint b { font-weight: 500; color: var(--accent); margin-right: 0.6em; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.top > div { min-width: 0; }
+.hud {
+  flex: none;
+  min-width: 150px;
+  max-width: 46vw;
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hud div { display: flex; justify-content: space-between; gap: 12px; }
+.hud span { color: var(--fg-dim); flex: none; }
+.hud b { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.hud canvas { width: 100%; height: 48px; display: block; }
+.hud .axis { font-size: 10px; letter-spacing: 0.04em; }
+.ctl {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(460px, 100%);
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+.ctl .modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ctl .modes button { padding: 6px 11px; }
+.ctl .modes button[aria-pressed="true"] { background: var(--accent); color: #05070d; border-color: var(--accent); }
+.ctl .desc { margin: 0; min-height: 2.8em; line-height: 1.5; color: var(--fg); }
+.ctl .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.ctl label { display: flex; align-items: center; gap: 8px; color: var(--fg-dim); }
+.ctl input[type="range"] { width: 96px; accent-color: var(--accent); }
+.ctl button {
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.ctl button:hover { border-color: var(--accent); }
+.ctl button:focus-visible, .ctl input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#fail[hidden] { display: none; }
+html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+.top h1 { pointer-events: auto; -webkit-user-select: none; user-select: none; }
+/* 展示モード: 操作パネルと測定値を隠し、来場者向けの案内だけにする */
+body.exhibit .hud, body.exhibit .ctl, body.exhibit .hint, body.exhibit .top p { display: none; }
+/* タイトルは見えなくするが、左上の長押しで展示モードを解除できるよう場所は残す */
+body.exhibit .top h1 { opacity: 0; }
+body.exhibit .ui { padding-block: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-bottom, 0px)); padding-inline: max(28px, env(safe-area-inset-left, 0px)); }
+body.exhibit .hint { font-size: 15px; transition: opacity 1.5s; }
+body.exhibit.active .hint { opacity: 0; }
+body.exhibit.idlecursor #c { cursor: none; }
+#start {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+  pointer-events: none; transition: opacity 1.5s;
+  background: radial-gradient(ellipse at center, rgba(5,7,13,0.55), rgba(5,7,13,0) 70%);
+}
+#start h2 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: clamp(26px, 5vw, 44px); letter-spacing: 0.12em; text-shadow: 0 2px 20px rgba(0,0,0,0.7); }
+#start p { margin: 14px 0 0; font-size: clamp(13px, 1.8vw, 16px); letter-spacing: 0.08em; color: var(--fg); text-shadow: 0 1px 10px rgba(0,0,0,0.8); line-height: 1.9; }
+body:not(.exhibit) #start, body.active #start { opacity: 0; }
+#toast {
+  position: absolute; left: 50%; top: 20px; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: 13px; pointer-events: none; opacity: 0; transition: opacity 0.4s; white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+#fail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  line-height: 1.8;
+  color: var(--fg);
+}
+</style>
+
+<canvas id="c" aria-label="シャボン膜。タップ、ドラッグ、長押しで触れます"></canvas>
+<div class="ui">
+  <div class="top">
+    <div>
+      <h1>シャボン膜に触れる</h1>
+      <p>屈折率 1.33 ・ 厚さ 約30〜900 nm の干渉色</p>
+    </div>
+    <div class="hud" aria-label="膜全体の測定値">
+      <canvas id="spec" width="204" height="48" aria-label="いま鳴っている15音の大きさ。色は左右の位置（橙が左、青が右）"></canvas>
+      <div class="axis"><span>低い音</span><span>高い音</span></div>
+      <div><span>平均の厚さ</span><b id="hd">—</b></div>
+      <div><span>動き</span><b id="hs">—</b></div>
+      <div><span>音</span><b id="ho">膜をタップで音を開始</b></div>
+    </div>
+  </div>
+  <div class="bottom">
+    <ul class="hint">
+      <li><b>タップ</b>膜を突く</li>
+      <li><b>ドラッグ</b>なぞって流す</li>
+      <li><b>長押し</b>息を吹きかける</li>
+      <li><b>音</b>薄いほど高く・上ほど高く・左右の位置で左右から</li>
+    </ul>
+    <div class="ctl">
+      <p class="desc">膜の各点が、厚さと位置で決まる音を出す。音はすべて同じ音階（ペンタトニック）なので、どこがどう動いても調和する。</p>
+      <div class="row">
+        <button id="mute" type="button">音を止める</button>
+        <button id="reset" type="button">リセット</button>
+        <button id="specBtn" type="button">色: 16波長</button>
+        <button id="exhibitBtn" type="button">展示モードへ</button>
+      </div>
+      <div class="row">
+        <label for="sens">触ったときの変化 <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+        <label for="grav">重力 <input id="grav" type="range" min="0" max="0.12" step="0.002" value="0.04"></label>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="start" aria-hidden="true">
+  <div>
+    <h2>膜に触れてください</h2>
+    <p>なぞる・押さえる・長く触れる<br>ヘッドホンをつけると、膜の音が聞こえます</p>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<div id="fail" hidden>このブラウザでは WebGL2 が使えないため、膜を表示できません。</div>
+
+<script>
+(function () {
+  var N = 512;
+  var canvas = document.getElementById('c');
+  var failEl = document.getElementById('fail');
+  function fail() { failEl.hidden = false; }
+
+  var gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+  if (!gl) { fail(); return; }
+  var extF = gl.getExtension('EXT_color_buffer_float');
+  var extH = gl.getExtension('EXT_color_buffer_half_float');
+  if (!extF && !extH) { fail(); return; }
+
+  var VERT = '#version 300 es\n' +
+    'out vec2 vUv;\n' +
+    'void main(){ float x=float((gl_VertexID<<1)&2); float y=float(gl_VertexID&2);\n' +
+    ' vUv=vec2(x,y); gl_Position=vec4(vec2(x,y)*2.0-1.0,0.0,1.0); }';
+
+  var NOISE =
+    'float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }\n' +
+    'float vn(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);\n' +
+    ' return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x), f.y); }\n';
+
+  var SIM = '#version 300 es\nprecision highp float;\n' + NOISE +
+    'uniform sampler2D uS; uniform vec2 uTx; uniform float uDt, uTime, uGrav, uAsp, uInit, uSeed, uSens;\n' +
+    'uniform vec4 uP[4]; uniform vec4 uH[4];\n' +
+    'in vec2 vUv; out vec4 o;\n' +
+    'vec3 S(vec2 uv){ return texture(uS, uv).rgb; }\n' +
+    'vec2 curlN(vec2 p){ float e=0.02;\n' +
+    ' float a=vn(p+vec2(0.0,e))-vn(p-vec2(0.0,e)); float b=vn(p+vec2(e,0.0))-vn(p-vec2(e,0.0));\n' +
+    ' return vec2(a,-b)/(2.0*e); }\n' +
+    'void main(){\n' +
+    ' float base=0.25+0.5*(1.0-vUv.y)+0.12*vn(vUv*4.0+uTime*0.02);\n' +
+    ' if(uInit>0.5){ float n=vn(vUv*5.0+uSeed)*0.6+vn(vUv*11.0+uSeed*1.7)*0.3;\n' +
+    '  o=vec4(base+n*0.5,0.0,0.0,1.0); return; }\n' +
+    ' vec3 c=S(vUv);\n' +
+    ' vec3 L=S(vUv-vec2(uTx.x,0.0)); vec3 R=S(vUv+vec2(uTx.x,0.0));\n' +
+    ' vec3 D=S(vUv-vec2(0.0,uTx.y)); vec3 U=S(vUv+vec2(0.0,uTx.y));\n' +
+    ' vec3 a=S(vUv-c.gb*uDt);\n' +
+    ' float h=a.r; vec2 v=a.gb;\n' +
+    ' vec3 lap=(L+R+U+D)*0.25-c;\n' +
+    ' h+=lap.r*0.12; v+=lap.gb*0.35;\n' +
+    ' float div=((R.g-L.g)+(U.b-D.b))/(2.0*uTx.x);\n' +
+    ' h*=clamp(1.0-div*uDt*0.8,0.92,1.08);\n' +
+    ' v.y-=uGrav*(0.3+h)*uDt;\n' +
+    ' v+=curlN(vUv*3.0+uTime*0.03)*0.012*uDt*60.0*0.5;\n' +
+    ' v*=exp(-uDt*1.2);\n' +
+    ' h+=(base-h)*0.05*uDt;\n' +
+    ' for(int i=0;i<4;i++){\n' +
+    '  if(uH[i].x<0.5) continue;\n' +
+    '  vec2 d=(vUv-uP[i].xy)*vec2(uAsp,1.0);\n' +
+    '  float r2=dot(d,d); float w=exp(-r2/0.0035);\n' +
+    '  vec2 rad=d/(sqrt(r2)+1e-3); vec2 dir=vec2(rad.x/uAsp,rad.y);\n' +
+    '  v+=(uP[i].zw*uSens-v)*w*min(1.0,uDt*25.0);\n' +
+    '  float hold=uH[i].y; float pulse=uH[i].z;\n' +
+    '  v+=dir*w*(hold*0.6+pulse*8.0)*uSens*uDt;\n' +
+    '  h-=w*(hold*0.5+pulse*3.0)*uSens*uDt;\n' +
+    ' }\n' +
+    ' float edge=smoothstep(0.0,0.03,min(min(vUv.x,1.0-vUv.x),min(vUv.y,1.0-vUv.y)));\n' +
+    ' v*=edge;\n' +
+    ' h=clamp(h,0.02,1.1);\n' +
+    ' o=vec4(h,v,1.0);\n' +
+    '}';
+
+  // 分光計算: 400〜700 nm を NL 本の波長に分け、各波長の干渉の強さに「その波長が目にどう見えるか」(RGBの重み)をかけて足す
+  var NL = 16;
+  var DRAW = '#version 300 es\nprecision highp float;\n#define NL ' + NL + '\n' + NOISE +
+    'uniform sampler2D uS; uniform vec2 uTx; uniform float uAsp, uSpec, uSat;\n' +
+    'uniform float uL[NL]; uniform vec3 uW[NL];\n' +
+    'in vec2 vUv; out vec4 o;\n' +
+    'void main(){\n' +
+    ' float h=texture(uS,vUv).r;\n' +
+    ' float hx=texture(uS,vUv+vec2(uTx.x,0.0)).r-texture(uS,vUv-vec2(uTx.x,0.0)).r;\n' +
+    ' float hy=texture(uS,vUv+vec2(0.0,uTx.y)).r-texture(uS,vUv-vec2(0.0,uTx.y)).r;\n' +
+    ' vec3 Nn=normalize(vec3(-hx*6.0,-hy*6.0,1.0));\n' +
+    ' float d=15.0+h*850.0;\n' +
+    ' float cosT=mix(1.0,Nn.z,0.8);\n' +
+    ' vec3 film;\n' +
+    ' if(uSpec>0.5){ vec3 acc=vec3(0.0);\n' +
+    '  for(int i=0;i<NL;i++){ float s=sin(6.2831853*1.33*d*cosT/uL[i]); acc+=uW[i]*(s*s); }\n' +
+    '  float Y=dot(acc,vec3(0.2126,0.7152,0.0722));\n' +
+    '  acc=max(vec3(0.0),mix(vec3(Y),acc,uSat));\n' +
+    '  film=pow(acc,vec3(0.85));\n' +
+    ' } else {\n' +
+    '  vec3 lam=vec3(630.0,540.0,455.0);\n' +
+    '  vec3 s=sin(6.2831853*1.33*d*cosT/lam); film=pow(s*s,vec3(0.85));\n' +
+    ' }\n' +
+    ' float spec=pow(max(dot(Nn,normalize(vec3(-0.4,0.6,0.7))),0.0),40.0)*0.5;\n' +
+    ' vec2 q=(vUv-0.5)*vec2(uAsp,1.0);\n' +
+    ' vec3 bg=vec3(0.02,0.03,0.055)+vec3(0.02,0.03,0.05)*(1.0-dot(q,q)*1.2);\n' +
+    ' vec3 col=bg+film*0.85+spec;\n' +
+    ' col=1.0-exp(-col*1.25);\n' +
+    ' col*=1.0-0.35*dot(q,q);\n' +
+    ' o=vec4(pow(col,vec3(1.0/1.9)),1.0);\n' +
+    '}';
+
+  function compile(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(s)); return null; }
+    return s;
+  }
+  function program(frag) {
+    var v = compile(gl.VERTEX_SHADER, VERT), f = compile(gl.FRAGMENT_SHADER, frag);
+    if (!v || !f) return null;
+    var p = gl.createProgram();
+    gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(p)); return null; }
+    p._u = {};
+    return p;
+  }
+  function U(p, name) {
+    if (!(name in p._u)) p._u[name] = gl.getUniformLocation(p, name);
+    return p._u[name];
+  }
+  var simP = program(SIM), drawP = program(DRAW);
+  if (!simP || !drawP) { fail(); return; }
+
+  // 目の感度 (CIE 1931 等色関数の近似式, Wyman ほか 2013) → XYZ → sRGB(線形)。
+  // すべての波長が同じ強さのとき白 (1,1,1) になるよう、色ごとに合計で割って正規化する
+  var specL = new Float32Array(NL), specW = new Float32Array(NL * 3), spectral = true, SAT = 1.3;
+  (function () {
+    function g(x, mu, s1, s2) { var t = (x - mu) / (x < mu ? s1 : s2); return Math.exp(-0.5 * t * t); }
+    var sum = [0, 0, 0], i, l, X, Y, Z, r, gg, b;
+    for (i = 0; i < NL; i++) {
+      l = 400 + (i + 0.5) * 300 / NL;
+      X = 1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2);
+      Y = 0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1);
+      Z = 1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8);
+      r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+      gg = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+      b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+      specL[i] = l; specW[i * 3] = r; specW[i * 3 + 1] = gg; specW[i * 3 + 2] = b;
+      sum[0] += r; sum[1] += gg; sum[2] += b;
+    }
+    for (i = 0; i < NL; i++) for (var c = 0; c < 3; c++) specW[i * 3 + c] /= sum[c];
+  })();
+
+  var tex = [], fbo = [], cur = 0;
+  for (var i = 0; i < 2; i++) {
+    var t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    var f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { fail(); return; }
+    tex.push(t); fbo.push(f);
+  }
+
+  var asp = 1, time = 0, grav = 0.04, sens = 1;
+  var P = new Float32Array(16), H = new Float32Array(16);
+
+  function setCommon(p) {
+    gl.uniform1i(U(p, 'uS'), 0);
+    gl.uniform2f(U(p, 'uTx'), 1 / N, 1 / N);
+    gl.uniform1f(U(p, 'uAsp'), asp);
+  }
+  function simPass(dt, init, seed) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[1 - cur]);
+    gl.viewport(0, 0, N, N);
+    gl.useProgram(simP);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex[cur]);
+    setCommon(simP);
+    gl.uniform1f(U(simP, 'uDt'), dt);
+    gl.uniform1f(U(simP, 'uTime'), time);
+    gl.uniform1f(U(simP, 'uGrav'), grav);
+    gl.uniform1f(U(simP, 'uInit'), init ? 1 : 0);
+    gl.uniform1f(U(simP, 'uSeed'), seed || 0);
+    gl.uniform1f(U(simP, 'uSens'), sens);
+    gl.uniform4fv(U(simP, 'uP'), P);
+    gl.uniform4fv(U(simP, 'uH'), H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    cur = 1 - cur;
+  }
+  function drawPass() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(drawP);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex[cur]);
+    setCommon(drawP);
+    gl.uniform1f(U(drawP, 'uSpec'), spectral ? 1 : 0);
+    gl.uniform1f(U(drawP, 'uSat'), SAT);
+    gl.uniform1fv(U(drawP, 'uL'), specL);
+    gl.uniform3fv(U(drawP, 'uW'), specW);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function seedFilm() {
+    var s = Math.random() * 100;
+    simPass(0, true, s);
+    simPass(0, true, s);
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.max(2, Math.round(canvas.clientWidth * dpr));
+    var h = Math.max(2, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    asp = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // pointers
+  var slots = [null, null, null, null];
+  function toUv(e) {
+    var r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    ensureAudio();
+    var k = slots.indexOf(null);
+    if (k < 0) return;
+    var p = toUv(e), now = performance.now() / 1000;
+    slots[k] = { id: e.pointerId, x: p[0], y: p[1], vx: 0, vy: 0, down: now, lastMove: now, still: 0 };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    for (var k = 0; k < 4; k++) {
+      var s = slots[k];
+      if (!s || s.id !== e.pointerId) continue;
+      var p = toUv(e), now = performance.now() / 1000, dt = now - s.lastMove;
+      if (dt > 0.001) {
+        var ivx = (p[0] - s.x) / dt, ivy = (p[1] - s.y) / dt;
+        s.vx = s.vx * 0.6 + ivx * 0.4; s.vy = s.vy * 0.6 + ivy * 0.4;
+        var m = Math.hypot(s.vx, s.vy);
+        if (m > 2.5) { s.vx *= 2.5 / m; s.vy *= 2.5 / m; }
+        s.lastMove = now;
+      }
+      s.x = p[0]; s.y = p[1];
+    }
+  });
+  function release(e) {
+    ensureAudio();
+    for (var k = 0; k < 4; k++) if (slots[k] && slots[k].id === e.pointerId) slots[k] = null;
+  }
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  function updatePointers(dt) {
+    var now = performance.now() / 1000;
+    for (var k = 0; k < 4; k++) {
+      var s = slots[k], o = k * 4;
+      if (!s) { H[o] = 0; H[o + 1] = 0; H[o + 2] = 0; continue; }
+      if (now - s.lastMove > 0.05) { s.vx *= 0.7; s.vy *= 0.7; }
+      var speed = Math.hypot(s.vx, s.vy);
+      if (speed < 0.15) s.still += dt; else s.still = 0;
+      P[o] = s.x; P[o + 1] = s.y; P[o + 2] = s.vx; P[o + 3] = s.vy;
+      H[o] = 1;
+      H[o + 1] = Math.max(0, Math.min(1, (s.still - 0.3) / 0.7));
+      H[o + 2] = Math.exp(-(now - s.down) * 8);
+    }
+  }
+
+  document.getElementById('grav').addEventListener('input', function (e) { grav = parseFloat(e.target.value); });
+  document.getElementById('reset').addEventListener('click', seedFilm);
+
+  // ---------- 膜の厚さと位置から音を計算する ----------
+  // 膜を 64x64 マスに縮約して読み出す。各マスは「厚さ」と「位置」で決まる高さの音を出す。
+  //   高さ = 厚さによる段 (薄いほど高い, 0〜DH 段) + 縦の位置による段 (上ほど高い, 0〜DY 段)
+  //   左右 = そのマスの横の位置
+  // 段はペンタトニック (ド レ ミ ソ ラ) の15音に当てはめる。段の端数は隣の2音に振り分けるので、
+  // 膜がゆっくり流れると、音も段から段へなめらかに移っていく。どの組み合わせでも同じ音階なので調和する。
+  var G = 64, BLK = N / G, M = 15, DH = 10, DY = 4;
+  var SCALE = [0, 2, 4, 7, 9], ROOT = 130.81; // C3 から3オクターブ
+  var TAU_E = 0.7, TAU_P = 1.0; // 音量・左右が膜の変化に追いつく時間 (秒)。大きいほどゆっくり
+  var REDUCE = '#version 300 es\nprecision highp float;\n' +
+    'uniform sampler2D uS; out vec4 o;\n' +
+    'void main(){ ivec2 c=ivec2(gl_FragCoord.xy)*' + BLK + ';\n' +
+    ' float sh=0.0, sh2=0.0, ss=0.0, sk=0.0;\n' +
+    ' for(int j=0;j<' + BLK + ';j++) for(int i=0;i<' + BLK + ';i++){\n' +
+    '  vec3 t=texelFetch(uS,c+ivec2(i,j),0).rgb; float s2=dot(t.gb,t.gb);\n' +
+    '  sh+=t.r; sh2+=t.r*t.r; ss+=sqrt(s2); sk+=s2; }\n' +
+    ' float n=float(' + (BLK * BLK) + ');\n' +
+    ' o=vec4(sh/n, sh2/n, ss/n, sk/n);\n' +
+    '}';
+  var redP = program(REDUCE), redTex = null, redFbo = null;
+  if (redP) {
+    redTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, redTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, G, G, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    redFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, redFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, redTex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) redP = null;
+  }
+
+  var A = { ctx: null, master: null, voice: null };
+  var soundOn = true, frameCount = 0;
+  var hPrev = new Float32Array(G * G), gridF = new Float32Array(G * G * 4), gridH = new Uint16Array(G * G * 4);
+  var eNow = new Float32Array(M), pNow = new Float32Array(M);
+  var F = { e: new Float32Array(M), pan: new Float32Array(M), mean: 0.5, act: 0 };
+  var rateBase = 0.05, firstA = true, lastAnalysis = performance.now(), startT = lastAnalysis;
+  var elHd = document.getElementById('hd'), elHs = document.getElementById('hs'), elHo = document.getElementById('ho');
+  var spec = document.getElementById('spec'), sctx = spec.getContext('2d');
+
+  function noteFreq(n) { return ROOT * Math.pow(2, (SCALE[n % 5] + 12 * Math.floor(n / 5)) / 12); }
+  function half2f(h) {
+    var s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1f, m = h & 0x3ff;
+    if (e === 0) return s * Math.pow(2, -14) * (m / 1024);
+    if (e === 31) return 0;
+    return s * Math.pow(2, e - 15) * (1 + m / 1024);
+  }
+  function reduceRead() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, redFbo);
+    gl.viewport(0, 0, G, G);
+    gl.useProgram(redP);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex[cur]);
+    gl.uniform1i(U(redP, 'uS'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    try {
+      if (extF) gl.readPixels(0, 0, G, G, gl.RGBA, gl.FLOAT, gridF);
+      else {
+        gl.readPixels(0, 0, G, G, gl.RGBA, gl.HALF_FLOAT, gridH);
+        for (var i = 0; i < gridH.length; i++) gridF[i] = half2f(gridH[i]);
+      }
+    } catch (err) { return false; }
+    return true;
+  }
+  function analyze() {
+    var cx, cy, o, h, x, y, deg, lo, fr, px, sum = 0, dsum = 0, total = G * G, k;
+    eNow.fill(0); pNow.fill(0);
+    for (cy = 0; cy < G; cy++) {
+      y = (cy + 0.5) / G; // 0 = 下, 1 = 上
+      for (cx = 0; cx < G; cx++) {
+        x = (cx + 0.5) / G; px = x * 2 - 1; // -1 = 左, 1 = 右
+        o = (cy * G + cx) * 4;
+        h = gridF[o]; sum += h;
+        dsum += Math.abs(h - hPrev[cy * G + cx]); hPrev[cy * G + cx] = h;
+        // 厚さ h (0.02〜1.1) と縦の位置 y から段を決める
+        deg = (1 - Math.max(0, Math.min(1, h / 1.1))) * DH + y * DY;
+        lo = Math.floor(deg); fr = deg - lo;
+        if (lo >= M - 1) { lo = M - 1; fr = 0; }
+        eNow[lo] += 1 - fr; pNow[lo] += (1 - fr) * px;
+        if (fr > 0) { eNow[lo + 1] += fr; pNow[lo + 1] += fr * px; }
+      }
+    }
+    var now = performance.now(), dtA = Math.max(0.01, Math.min(1, (now - lastAnalysis) / 1000));
+    lastAnalysis = now;
+    var aE = 1 - Math.exp(-dtA / TAU_E), aP = 1 - Math.exp(-dtA / TAU_P);
+    for (k = 0; k < M; k++) {
+      var pan = eNow[k] > 1e-3 ? pNow[k] / eNow[k] : F.pan[k];
+      F.e[k] += (eNow[k] / total - F.e[k]) * aE;
+      F.pan[k] += (pan - F.pan[k]) * aP;
+    }
+    F.mean = sum / total;
+    // 動き: 厚さが1秒あたりどれだけ変わっているか (ふだんの流れとの比)。音の明るさに使う
+    var rate = dsum / total / dtA;
+    if (firstA) { firstA = false; rate = 0.05; rateBase = 0.05; }
+    var tau = now - startT < 1500 ? 0.3 : (rate > rateBase ? 6 : 1.5);
+    rateBase += (rate - rateBase) * (1 - Math.exp(-dtA / tau));
+    var ratio = rate / Math.max(rateBase, 0.01);
+    var target = 1 - Math.exp(-Math.max(0, ratio - 1) * 0.8);
+    F.act += (target - F.act) * (1 - Math.exp(-dtA / 0.5));
+  }
+  function mix(a, b, t) { return Math.round(a + (b - a) * t); }
+  function drawSpec() {
+    var w = spec.width, hgt = spec.height, bw = w / M, mx = 1e-6, k, v, t;
+    for (k = 0; k < M; k++) if (F.e[k] > mx) mx = F.e[k];
+    sctx.clearRect(0, 0, w, hgt);
+    for (k = 0; k < M; k++) {
+      v = Math.sqrt(F.e[k] / mx) * (hgt - 3) + 1;
+      t = (F.pan[k] + 1) / 2; // 左 = 橙, 右 = 青
+      sctx.fillStyle = 'rgb(' + mix(255, 159, t) + ',' + mix(179, 216, t) + ',' + mix(138, 255, t) + ')';
+      sctx.fillRect(k * bw + 1, hgt - v, bw - 2, v);
+    }
+  }
+
+  function T(param, v, tc) { param.setTargetAtTime(v, A.ctx.currentTime, tc); }
+  function osc(type, f, det) { var o = A.ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det || 0; o.start(); return o; }
+  // 残響 (短いノイズを減衰させたインパルス応答)
+  function makeIR(sec) {
+    var ctx = A.ctx, len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, len, ctx.sampleRate), ch, d, i;
+    for (ch = 0; ch < 2; ch++) {
+      d = b.getChannelData(ch);
+      for (i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    return b;
+  }
+  // 15音それぞれに、少しずらした2つの発振器・音量・左右を持たせる
+  function buildVoice() {
+    var ctx = A.ctx, env = ctx.createGain(), filt = ctx.createBiquadFilter(), rev = ctx.createConvolver(), wet = ctx.createGain();
+    var lfo = osc('sine', 0.25), lg = ctx.createGain(), gains = [], pans = [], k, g, p, a, b;
+    env.gain.value = 0; env.connect(A.master);
+    filt.type = 'lowpass'; filt.frequency.value = 1500; filt.Q.value = 0.3;
+    filt.connect(env);
+    rev.buffer = makeIR(3.2); wet.gain.value = 0.45; filt.connect(rev); rev.connect(wet); wet.connect(env);
+    lg.gain.value = 0; lfo.connect(lg);
+    for (k = 0; k < M; k++) {
+      g = ctx.createGain(); g.gain.value = 0;
+      p = ctx.createStereoPanner(); p.pan.value = 0;
+      a = osc('triangle', noteFreq(k), -4); b = osc('sine', noteFreq(k), 5);
+      lg.connect(a.detune); lg.connect(b.detune);
+      a.connect(g); b.connect(g); g.connect(p); p.connect(filt);
+      gains.push(g); pans.push(p);
+    }
+    return { update: function (S, on) {
+      var mx = 1e-6, k, r, n = 0, best = 0;
+      for (k = 0; k < M; k++) if (S.e[k] > mx) { mx = S.e[k]; best = k; }
+      for (k = 0; k < M; k++) {
+        r = S.e[k] / mx;            // いちばん多い音を 1 とした割合
+        r = r < 0.1 ? 0 : Math.pow(r, 2); // 少ない音は鳴らさず、多い音を際立たせる (濁り防止)
+        if (r > 0) n++;
+        // 高い音ほど少し小さく (耳に刺さらないように)
+        T(gains[k].gain, 0.09 * r * (1 - 0.4 * k / (M - 1)), 0.25);
+        T(pans[k].pan, Math.max(-1, Math.min(1, S.pan[k] * 0.9)), 0.4);
+      }
+      // 膜がよく動いているときは少し明るく、少し揺れる
+      T(filt.frequency, 1200 + S.act * 3500, 0.5);
+      T(lg.gain, 4 + S.act * 10, 0.5);
+      T(env.gain, on ? 1 : 0, 0.3);
+      return '主音 ' + Math.round(noteFreq(best)) + ' Hz ・ ' + n + '音';
+    } };
+  }
+  function ensureAudio() {
+    if (!A.ctx) {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return false;
+      try { A.ctx = new C(); } catch (e) { return false; }
+      A.master = A.ctx.createGain(); A.master.gain.value = 0.5;
+      var comp = A.ctx.createDynamicsCompressor();
+      A.master.connect(comp); comp.connect(A.ctx.destination);
+      A.voice = buildVoice();
+    }
+    if (A.ctx.state === 'suspended') A.ctx.resume();
+    return true;
+  }
+  document.getElementById('sens').addEventListener('input', function (e) { sens = parseFloat(e.target.value); });
+  var muteBtn = document.getElementById('mute');
+  muteBtn.addEventListener('click', function () {
+    soundOn = !soundOn; ensureAudio();
+    muteBtn.textContent = soundOn ? '音を止める' : '音を出す';
+  });
+
+  function globalStep() {
+    frameCount++;
+    if (!redP || frameCount % 2) return;
+    if (!reduceRead()) return;
+    analyze();
+    drawSpec();
+    var out = '';
+    if (A.voice) out = A.voice.update(F, soundOn) + (soundOn ? '' : '（消音中）');
+    if (frameCount % 8 === 0) {
+      elHd.textContent = Math.round(15 + F.mean * 850) + ' nm';
+      elHs.textContent = F.act.toFixed(2);
+      elHo.textContent = (A.ctx && A.ctx.state === 'running') ? out : '膜をタップで音を開始';
+    }
+  }
+
+  // ---------- 展示モード ----------
+  // 操作パネルを隠し、最初に案内を出す。触ると案内が消え、しばらく触られないと案内が戻る。
+  // 長く触られないと膜を新しくする。切替: タイトルを2秒長押し / キーボードの E / パネルのボタン / URL に ?exhibit
+  var IDLE_HINT = 25000, IDLE_RESET = 120000, IDLE_CURSOR = 3000;
+  var exhibit = false, lastAct = performance.now(), resetDone = true, wakeLock = null, toastTimer = 0;
+  var toastEl = document.getElementById('toast'), exBtn = document.getElementById('exhibitBtn');
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+  function requestWake() {
+    if (!exhibit || wakeLock || !navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').then(function (w) {
+      wakeLock = w; w.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+  function goFullscreen() {
+    var d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) return;
+    try {
+      var r = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+      if (r && r.catch) r.catch(function () {});
+    } catch (e) {}
+  }
+  function setExhibit(on, quiet) {
+    exhibit = on;
+    document.body.classList.toggle('exhibit', on);
+    document.body.classList.remove('active');
+    try { localStorage.setItem('soapExhibit', on ? '1' : '0'); } catch (e) {}
+    if (!quiet) toast(on ? '展示モード（左上を2秒長押しで解除）' : '通常モード');
+    if (on) { requestWake(); goFullscreen(); }
+  }
+  function activity() {
+    lastAct = performance.now(); resetDone = false;
+    document.body.classList.add('active');
+    document.body.classList.remove('idlecursor');
+    if (exhibit) { requestWake(); goFullscreen(); }
+  }
+  canvas.addEventListener('pointerdown', activity);
+  var lastMove = performance.now();
+  window.addEventListener('pointermove', function () { lastMove = performance.now(); document.body.classList.remove('idlecursor'); });
+  exBtn.addEventListener('click', function () { setExhibit(true); });
+  var title = document.querySelector('.top h1'), holdTimer = 0;
+  title.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () { setExhibit(!exhibit); }, 2000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+    title.addEventListener(ev, function () { clearTimeout(holdTimer); });
+  });
+  var specBtn = document.getElementById('specBtn');
+  function toggleSpec() {
+    spectral = !spectral;
+    specBtn.textContent = spectral ? '色: 16波長' : '色: 3波長';
+    toast(spectral ? '色の計算: 16波長' : '色の計算: 3波長 (以前の方式)');
+  }
+  specBtn.addEventListener('click', toggleSpec);
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'e' || e.key === 'E') setExhibit(!exhibit);
+    if (e.key === 's' || e.key === 'S') toggleSpec();
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) requestWake(); });
+  setInterval(function () {
+    var idle = performance.now() - lastAct;
+    if (idle > IDLE_HINT) document.body.classList.remove('active');
+    if (exhibit && performance.now() - lastMove > IDLE_CURSOR) document.body.classList.add('idlecursor');
+    if (exhibit && !resetDone && idle > IDLE_RESET) { seedFilm(); resetDone = true; }
+  }, 1000);
+  (function () {
+    var on = /[?&]exhibit/.test(location.search);
+    if (!on) { try { on = localStorage.getItem('soapExhibit') === '1'; } catch (e) {} }
+    if (on) setExhibit(true, true);
+  })();
+
+  seedFilm();
+  var last = performance.now();
+  function frame(t) {
+    var dt = Math.min((t - last) / 1000, 0.033);
+    last = t;
+    if (dt > 0) {
+      time += dt;
+      resize();
+      updatePointers(dt);
+      simPass(dt / 2); simPass(dt / 2);
+      globalStep();
+    }
+    drawPass();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
